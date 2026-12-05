@@ -1,0 +1,5 @@
+# secrets: the scoring API key lives here locally, and in Coolify's environment variables on the server
+*.env
+.env*
+__pycache__/
+*.pyc

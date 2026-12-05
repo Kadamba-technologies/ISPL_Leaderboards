@@ -1,0 +1,7 @@
+*
+!server/service.py
+!server/sources.py
+!server/transform.py
+!server/index.html
+!server/history.json
+!server/history_meta.json
