@@ -23,9 +23,12 @@ the live season (S4 onwards) is read from the ISPL scoring API while matches are
    | `ISPL_LIVE_SEASON` | `4` (the default; `4,5` reads two seasons) |
 
    `ISPL_SOURCE=api` and the port are already set in the image.
-4. **Health check:** path `/healthz`, port `8080`. It returns `200` once the first refresh is done.
-5. Deploy. The log should show `ISPL Analytics on http://0.0.0.0:8080 (source: api)` and then one
-   `version N: … live-season matches` line per change.
+4. **Health check:** leave Coolify's health check **off**. Coolify's check runs curl or wget, which this image
+   does not have; the image has its own (`HEALTHCHECK` in the `Dockerfile`, on `/healthz`), which Docker and
+   Coolify use. `/healthz` returns `200` as soon as Seasons 1–3 are loaded, a second or two after start, even if
+   the API is slow or down; its `error` field shows the last API problem.
+5. Deploy. The log should show `ISPL Analytics on http://0.0.0.0:8080 (source: api)`,
+   `version 1: Seasons 1-3 ready`, and then one `version N: … live-season matches` line per change.
 
 To update Seasons 1–3, run `build_from_master.py` (see `server/README.md`), commit the three rewritten files in
 `server/`, and redeploy.

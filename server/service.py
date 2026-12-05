@@ -75,6 +75,15 @@ def make_source():
 
 def refresher(source, every):
     hist_mtime, history, meta = None, None, None
+    # Serve Seasons 1-3 straight away, so the page and /healthz are up while the first (possibly slow) API read runs
+    try:
+        hist_mtime = (HERE / "history.json").stat().st_mtime
+        history, meta = load_json("history.json"), load_json("history_meta.json")
+        STATE.publish(transform.merge(history, meta, sources.NoSource().fetch()), None)
+        log.info("version %s: Seasons 1-3 ready; reading the live season from the source", STATE.version)
+    except Exception as e:
+        STATE.error = f"{type(e).__name__}: {e}"
+        log.exception("could not load the history files")
     while True:
         try:
             m = (HERE / "history.json").stat().st_mtime
