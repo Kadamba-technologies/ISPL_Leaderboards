@@ -216,6 +216,7 @@ class ApiSource:
         ids = lambda pid: None if pid in (None, 0, "0", "") else pid
 
         balls, fifty, so = [], [], []
+        done = self._done(m)
         for inn in full.get("innings") or []:
             n = _int(_col(inn, "InningsNo", what="innings"))
             sup = bool(_bit(inn.get("IsSuperOver")) or n > 2)
@@ -256,12 +257,13 @@ class ApiSource:
             for ov in sorted(set(overs) | set(beyond)):
                 o, pen = overs.get(ov, {}), beyond[ov]
                 adj = None if o.get("AdjustmentRuns") in (None, "") else _int(o["AdjustmentRuns"])
+                if adj is None and done and ff.get(ov):
+                    adj = 0  # a finished match's 50-50 over with nothing saved: no bonus or penalty
                 if (ff.get(ov) or _bit(o.get("IsFiftyFiftyOver"))) and adj is not None:
                     fifty.append({"match_id": mid, "innings": n, "over": ov, "won": adj > 0, "adj": adj, "team_adj": adj + pen, "fifty_over": True})
                 elif pen or adj:
                     fifty.append({"match_id": mid, "innings": n, "over": ov, "won": False, "adj": 0, "team_adj": pen + (adj or 0), "fifty_over": False})
 
-        done = self._done(m)
         winner = _txt(m.get("WinnerId"))
         if done and not winner and len(so) == 2 and so[0][1] != so[1][1]:
             winner = max(so, key=lambda t: t[1])[0]  # a super-over match saved without a winner, as the master build reads it

@@ -1,6 +1,6 @@
 # ISPL Analytics, self-hosted with live data
 
-The ISPL Analytics page served from your own server. Seasons 1–3 come from `ISPL_DB_Master_Tables.xlsx`;
+The ISPL Analytics page served from your own server. Seasons 1–3 come from the ISPL database (built once by `build_from_api.py`);
 the live season comes from the ISPL scoring API (which the scoring app sends every ball to) and updates while
 a match is played.
 
@@ -12,6 +12,7 @@ ISPL scoring API ──► service.py ──► the page in each viewer's browse
 ```
 
 Python 3.11 or later, standard library only (a database driver only if you read a database directly).
+Seasons 1–3 are built from the ISPL database (see "Updating Seasons 1–3"); the table above shows the live season.
 
 ## Files
 
@@ -21,8 +22,8 @@ Python 3.11 or later, standard library only (a database driver only if you read 
 | `transform.py` | Turns live balls into the rows the page reads, with the same rules as the Excel build |
 | `sources.py` | Where live data comes from: `ApiSource` (the scoring API), `DatabaseSource` (a database read directly; to finish), `ReplaySource` (testing), `NoSource` |
 | `index.html` | The page (written by the Excel build) |
-| `history.json` | Seasons 1–3 (written by the Excel build) |
-| `history_meta.json` | Name maps, so live names reach the right existing players and teams (written by the Excel build) |
+| `history.json` | Seasons 1–3 (written by `../build_from_api.py` from the ISPL database) |
+| `history_meta.json` | Name maps keyed by PlayerId, so live players reach their earlier seasons (written with `history.json`) |
 | `tools/make_replay.py` | Testing: turns Season 3 matches into a pretend live season (`replay.json`) |
 | `tools/check_transform.py` | Testing: checks the live converter against the Excel build's Season 3 |
 | `tools/check_api_source.py` | Checks the API source: reads a season the history holds through the API and compares every row |
@@ -68,7 +69,20 @@ Restart=always
 
 ## Updating Seasons 1–3
 
-When the master workbook changes, run the build on any machine with pandas and openpyxl:
+Seasons 1–3 come from the ISPL database, read once through the scoring API with the same reader and converter
+as the live season. Run this whenever the finished seasons change in the database (a player merged, a name or a
+score corrected), with `ISPL_API_URL` and `ISPL_API_KEY` set:
+
+```
+python -I ../build_from_api.py
+```
+
+It rewrites `history.json` and `history_meta.json` here (and `../data.json`, `../ISPL Analytics.html`). Players are
+the database's players, one per PlayerId, named by their DisplayName; the name map is keyed by PlayerId, so the
+live season joins each player's earlier seasons by id. It writes nothing if a match can't be read or has no result.
+Season 1's 50-50 overs show the official adjustment (`AdjustmentRuns`), not the 50-50 sheet's figure.
+
+The older build from the master workbook still works, on any machine with pandas and openpyxl:
 
 ```
 python -I ../build_from_master.py "../../ISPL_DB_Master_Tables.xlsx"
