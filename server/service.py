@@ -14,6 +14,7 @@ ISPL_API_URL, ISPL_API_KEY, ISPL_DB_URL, ISPL_LIVE_SEASON (4), ISPL_REPLAY_BALLS
   GET /api/data      everything the page shows (JSON, gzip when asked for, ETag)
   GET /api/version   {"version", "live", "updated"}: the page polls this and reloads /api/data on a change
   GET /healthz       "ok" plus the last refresh, for monitoring
+  POST /api/refresh  read every match again now (after a correction in the database); at most once every 30 seconds
 """
 import gzip
 import hashlib
@@ -41,6 +42,8 @@ class State:
         self.etag = '"0"'
         self.fingerprint = None
         self.report = {}
+        self.wake = threading.Event()  # POST /api/refresh: read everything again now
+        self.forced_at = 0.0
 
     def publish(self, data, fingerprint):
         body = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -94,6 +97,16 @@ def refresher(source, every):
         log.exception("could not load the history files")
     while True:
         try:
+            if STATE.wake.is_set():  # forced: every match read again in full, and the history files reloaded
+                STATE.wake.clear()
+                for k in ("cache", "errors"):
+                    if isinstance(getattr(source, k, None), dict):
+                        getattr(source, k).clear()
+                for k in ("teams_at", "squads_at"):
+                    if hasattr(source, k):
+                        setattr(source, k, None)
+                hist_mtime = None
+                log.info("forced refresh: reading everything again")
             m = (HERE / "history.json").stat().st_mtime
             if m != hist_mtime:  # a new Excel build was dropped in: pick it up without a restart
                 history, meta, hist_mtime = load_json("history.json"), load_meta(), m
@@ -111,7 +124,7 @@ def refresher(source, every):
         except Exception as e:  # keep serving the last good data
             STATE.error = f"{type(e).__name__}: {e}"
             log.exception("refresh failed")
-        time.sleep(every)
+        STATE.wake.wait(every)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -152,6 +165,20 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, b"Not found", "text/plain")
 
     do_HEAD = do_GET
+
+    def do_POST(self):
+        """POST /api/refresh: read every match from the source again now (after a correction in the database), at most
+        once every 30 seconds. The page picks up the new data on its next check."""
+        if self.path.split("?", 1)[0] != "/api/refresh":
+            return self._send(404, b"Not found", "text/plain")
+        now = time.time()
+        with STATE.lock:
+            wait = 30 - (now - STATE.forced_at)
+            if wait > 0:
+                return self._send(429, json.dumps({"ok": False, "retry_in": int(wait) + 1}).encode(), "application/json")
+            STATE.forced_at = now
+        STATE.wake.set()
+        return self._send(202, json.dumps({"ok": True, "message": "Reading everything again; the page updates in a minute or two"}).encode(), "application/json")
 
     def log_message(self, fmt, *args):
         log.debug(fmt, *args)

@@ -114,7 +114,7 @@ select{font:inherit;padding:7px 10px;border:1px solid var(--ln);border-radius:8p
 :root[data-skin="ispl"] .big{color:#d6ea3a}
 :root[data-skin="ispl"] h1{text-shadow:0 2px 14px rgba(120,160,255,.35)}
 </style>
-<header><div class="logo"><i>ISPL</i>Analytics</div><div class="skins" id="skins" role="group" aria-label="Theme"><button class="sk" data-sk="classic" aria-pressed="true">Classic</button><button class="sk" data-sk="gold" aria-pressed="false">Gold</button><button class="sk" data-sk="ispl" aria-pressed="false">ISPL</button></div></header>
+<header><div class="logo"><i>ISPL</i>Analytics</div><button class="sk" id="refresh" type="button" hidden title="Read every match again from the scoring database now (after a correction)">↻ Refresh data</button><div class="skins" id="skins" role="group" aria-label="Theme"><button class="sk" data-sk="classic" aria-pressed="true">Classic</button><button class="sk" data-sk="gold" aria-pressed="false">Gold</button><button class="sk" data-sk="ispl" aria-pressed="false">ISPL</button></div></header>
 <nav id="nav"></nav>
 <main id="app"><div class="card">Loading match data…</div></main>
 <!--DATA-->
@@ -559,8 +559,12 @@ else if('s' in d)ss=pick(ss,d.s);else if('os' in d)osn=+d.os;else if('lo' in d)l
 else if('g' in d){s.g=+d.g;s.c='';s.sk='';s.all=0;s.ik=null;s.ia=0;qi=''}else if('c' in d){s.c=d.c;s.sk='';s.ik=null}else if('all' in d)s.all=!s.all;else return;render()});
 document.addEventListener('change',e=>{if(!D)return;const id=e.target.id;if(id=='ha'){hh.a=+e.target.value;if(hh.b==hh.a)hh.b=(hh.a+1)%TEAMS.length}else if(id=='hb'){hh.b=+e.target.value;if(hh.a==hh.b)hh.a=(hh.b+1)%TEAMS.length}else if(id=='lt'){lim[e.target.dataset.lk].k=e.target.value}else if(id=='ptm'){pst.team=+e.target.value}else if(id=='oppsel'){oppSel=+e.target.value}else if(id=='bpos'){bpos=e.target.value}else if(id=='sqd'){sqd=+e.target.value}else if(id=='or1'){const a=+e.target.value;orng=[a,Math.max(a,orng[1])]}else if(id=='or2'){const b=+e.target.value;orng=[Math.min(orng[0],b),b]}else if(id=='pw'){pst.wk=+e.target.value}else return;render()});
 document.addEventListener('input',e=>{if(!D)return;const id=e.target.id;if(!['q','qi','qb','qw','lv'].includes(id))return;if(id=='lv')lim[e.target.dataset.lk].v=e.target.value;else if(id=='q')q=e.target.value;else if(id=='qi')qi=e.target.value;else if(id=='qb')qb=e.target.value;else qw=e.target.value;const p=e.target.selectionStart;render();const n=$('#'+id);if(n){n.focus();try{n.setSelectionRange(p,p)}catch(_){}}});
-function skin(k){if(k=='rcb')k='gold';if(!['classic','gold','ispl'].includes(k))k='classic';document.documentElement.dataset.skin=k;document.querySelectorAll('.sk').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sk==k)));try{localStorage.setItem('ispl-skin',k)}catch(e){}}
-document.addEventListener('click',e=>{const b=e.target.closest('button.sk');if(b)skin(b.dataset.sk)});
+function skin(k){if(k=='rcb')k='gold';if(!['classic','gold','ispl'].includes(k))k='classic';document.documentElement.dataset.skin=k;document.querySelectorAll('.sk[data-sk]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sk==k)));try{localStorage.setItem('ispl-skin',k)}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('button.sk');if(b&&b.dataset.sk)skin(b.dataset.sk)});
+/* Refresh data: the service reads every match again; the page takes the new data on its next check */
+$('#refresh').addEventListener('click',async()=>{const b=$('#refresh'),t=b.textContent;b.disabled=true;
+try{const r=await fetch('api/refresh',{method:'POST'}),j=await r.json().catch(()=>({}));b.textContent=r.ok?'Refreshing…':r.status==429?`Try again in ${j.retry_in||30}s`:'Refresh failed'}catch(_){b.textContent='Refresh failed'}
+setTimeout(()=>{b.textContent=t;b.disabled=false},30000)});
 {let k='classic';try{k=localStorage.getItem('ispl-skin')||k}catch(e){}skin(k)}
 const rowsOf=o=>o.rows.map(r=>{const x={};o.cols.forEach((c,i)=>x[c]=r[i]);return x});
 let LIVE=false,dver=null,pendingRender=false;
@@ -583,5 +587,5 @@ const r=await fetch('data.json');if(!r.ok)throw new Error('HTTP '+r.status);retu
 async function poll(){let wait=60000;try{const r=await fetch('api/version',{cache:'no-store'});if(r.ok){const v=await r.json();wait=v.live?4000:60000;
 if(dver!==null&&v.version!==dver){const r2=await fetch('api/data',{cache:'no-store'});if(r2.ok){setData(await r2.json());const a=document.activeElement;if(a&&/^(INPUT|SELECT)$/.test(a.tagName))pendingRender=true;else render()}}dver=v.version}}catch(_){wait=20000}setTimeout(poll,wait)}
 document.addEventListener('focusout',()=>{if(pendingRender){pendingRender=false;setTimeout(render,0)}});
-load().then(d=>{ls=[];setData(d);osn=SEAS.length-1;window.addEventListener('hashchange',go);go();if(LIVE)poll()}).catch(e=>{$('#app').innerHTML=`<div class="card">The match data didn't load (${esc(e.message)}). Reload the page to try again.</div>`});
+load().then(d=>{ls=[];setData(d);osn=SEAS.length-1;window.addEventListener('hashchange',go);go();if(LIVE){poll();$('#refresh').hidden=false}}).catch(e=>{$('#app').innerHTML=`<div class="card">The match data didn't load (${esc(e.message)}). Reload the page to try again.</div>`});
 </script>

@@ -161,6 +161,7 @@ def merge(history, meta, live, use_feed_ids=False):
     use_feed_ids: True only when the source's player ids are the ball feed's ids that Seasons 1-3 used."""
     d = _copy(history)
     report = {"skipped_seasons": [], "new_players": [], "new_teams": [], "live_matches": [], "matches": 0, "balls": 0}
+    meta, report["merged_players"] = _apply_merges(d, meta, live.get("merged"))
     hist_seasons = {int(s.split()[-1]) for s in d["seasons"]}
     matches = []
     for m in live.get("matches", []):
@@ -419,6 +420,68 @@ def merge(history, meta, live, use_feed_ids=False):
     report.update(matches=len(matches), new_players=nm.new_players, new_teams=nm.new_teams)
     d["live"] = report
     return d
+
+
+def _apply_merges(d, meta, merged):
+    """Follow the players merged in the database (dbo.PlayerOldId: old id -> the id it now belongs to, with that player's
+    current name). Seasons 1-3 know players by the ids they had when built (meta feed_id), so for each merge:
+      - the new id is linked to the old id's player, so the live season's balls (under the new id) add to the same player;
+      - that player takes the database's current name (unless another player already has it);
+      - when both ids are Seasons 1-3 players, the old one's rows move to the new one's player.
+    Returns a copy of meta with the links, and what was applied (for /healthz)."""
+    meta = dict(meta or {})
+    fid = dict(meta.get("feed_id", {}))
+    meta["feed_id"] = fid
+    pi = {p["n"]: i for i, p in enumerate(d["players"])}
+    done, move = [], {}
+    for m in merged or []:
+        old, new, name = m["old"], m["new"], _clean(m.get("name"))
+        a, b = pi.get(fid.get(old, "")), pi.get(fid.get(new, ""))
+        if a is None:
+            continue  # not a Seasons 1-3 id: nothing of the old id to follow
+        keep = a
+        if b is not None and b != a:  # both in Seasons 1-3: the old id's player joins the new id's
+            move[a], keep = b, b
+            ts = d["players"][b]["ts"]
+            for s, t in enumerate(d["players"][a]["ts"]):
+                if s < len(ts) and ts[s] < 0:
+                    ts[s] = t
+        cur = d["players"][keep]["n"]
+        if name and name != cur and name not in pi:
+            d["players"][keep]["n"] = name
+            pi[name] = pi.pop(cur)
+            for k, v in list(fid.items()):
+                if v == cur:
+                    fid[k] = name
+            cur = name
+        fid[new] = cur
+        if a != keep:
+            for k, v in list(fid.items()):
+                if v == d["players"][a]["n"]:
+                    fid[k] = cur
+        done.append(f"{old} -> {new} ({cur})")
+    if move:
+        r = lambda p: move.get(p, p)
+        for key, cols in (("bat", "p"), ("bowl", "p"), ("fld", "p"), ("bov", "p"), ("wov", "p"), ("fov", "p"),
+                          ("pairs", "bw"), ("part", "ab"), ("fifty", "w"), ("hat", "p")):
+            t = d.get(key)
+            if not t:
+                continue
+            t["rows"] = [list(row) for row in t["rows"]]  # the history's own rows are shared: change copies
+            ix = [t["cols"].index(c) for c in ({"bw": ("b", "w"), "ab": ("a", "b")}.get(cols, (cols,)))]
+            for row in t["rows"]:
+                for i in ix:
+                    row[i] = r(row[i])
+            if key == "hat":
+                o = t["cols"].index("out")
+                for row in t["rows"]:
+                    row[o] = [r(p) for p in row[o]]
+        d["matches"] = [dict(mt) for mt in d["matches"]]
+        for mt in d["matches"]:
+            for k in ("ca", "cb", "pp"):
+                if mt.get(k) is not None and mt[k] >= 0:
+                    mt[k] = r(mt[k])
+    return meta, done
 
 
 def _add_positions(d, nm, meta, matches=(), MI=None):

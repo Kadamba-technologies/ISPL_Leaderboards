@@ -123,6 +123,7 @@ class ApiSource:
         self.cache, self.errors = {}, {}  # match key -> what was last read; match key -> the last error logged
         self.teams, self.teams_at = {}, None
         self.squads, self.squads_at = [], None  # the live seasons' registered squads (the Player leaderboard's Squad filter)
+        self.merged, self.merged_at = [], None  # player ids merged in the database (dbo.PlayerOldId), so Seasons 1-3 follow them
         self.calls = 0
 
     def _get(self, path):
@@ -139,7 +140,7 @@ class ApiSource:
         if self.teams_at is None or now - self.teams_at >= self.TEAMS:
             self.teams = {_col(t, "TeamId", what="team"): t for t in self._get("/teams")}
             self.teams_at = now
-        out = {"matches": [], "balls": [], "fifty": [], "squads": self._squads(now)}
+        out = {"matches": [], "balls": [], "fifty": [], "squads": self._squads(now), "merged": self._merged(now)}
         listed = set()
         for season in self.seasons:
             for row in self._get(f"/matches?seasonId={season}"):
@@ -161,6 +162,18 @@ class ApiSource:
         for key in set(self.cache) - listed:
             del self.cache[key]
         return out
+
+    def _merged(self, now):
+        """The database's merged player ids (GET /players/merged), read as often as the teams; a failed read (an older
+        API without it) keeps the last ones."""
+        if self.merged_at is None or now - self.merged_at >= self.TEAMS:
+            try:
+                self.merged = [{"old": str(r["OldPlayerId"]), "new": str(r["PlayerId"]),
+                                "name": _txt(r.get("DisplayName")) or _txt(r.get("PlayerName"))} for r in self._get("/players/merged")]
+            except (ApiError, OSError, ValueError, KeyError) as e:
+                log.warning("merged players: %s (keeping what was read before)", e)
+            self.merged_at = now
+        return self.merged
 
     def _squads(self, now):
         """Each live season's registered squads, read as often as the teams; a failed read keeps the last ones."""
