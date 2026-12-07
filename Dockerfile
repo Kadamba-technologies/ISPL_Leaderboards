@@ -13,7 +13,8 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 COPY server/service.py server/sources.py server/transform.py \
-     server/index.html server/history.json server/history_meta.json ./
+     server/index.html server/history.json server/history_meta.json \
+     server/over_totals.json ./
 
 RUN useradd --create-home --uid 10001 ispl && chown -R ispl /app
 USER ispl
