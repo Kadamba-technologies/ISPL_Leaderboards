@@ -65,10 +65,13 @@ def load_json(name):
 
 
 def load_meta():
-    """history_meta.json, with Seasons 1-3's stored batting orders (batting_order.json) when the file is there."""
+    """history_meta.json, with Seasons 1-3's stored batting orders (batting_order.json) and full over totals
+    (over_totals.json) when those files are there."""
     meta = load_json("history_meta.json")
     if (HERE / "batting_order.json").exists():
         meta["batting_order"] = load_json("batting_order.json")
+    if (HERE / "over_totals.json").exists():  # Seasons 1-3's full over totals (tools/over_totals.py)
+        meta["over_totals"] = load_json("over_totals.json")
     return meta
 
 

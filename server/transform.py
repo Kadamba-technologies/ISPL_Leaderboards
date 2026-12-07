@@ -162,6 +162,7 @@ def merge(history, meta, live, use_feed_ids=False):
     d = _copy(history)
     report = {"skipped_seasons": [], "new_players": [], "new_teams": [], "live_matches": [], "matches": 0, "balls": 0}
     meta, report["merged_players"] = _apply_merges(d, meta, live.get("merged"))
+    _add_over_totals(d, meta)
     hist_seasons = {int(s.split()[-1]) for s in d["seasons"]}
     matches = []
     for m in live.get("matches", []):
@@ -202,6 +203,7 @@ def merge(history, meta, live, use_feed_ids=False):
     C = collections.Counter
     bat, bowl, team, fld = (collections.defaultdict(C) for _ in range(4))
     pairs, bov, wov, fov = (collections.defaultdict(C) for _ in range(4))
+    tov = collections.defaultdict(C)  # (batting team, match, over): the over's full total, every extra included
     ovf, over_bowl, innings_tot, sides = {}, collections.defaultdict(lambda: [0, 0]), collections.defaultdict(C), {}
     played = collections.defaultdict(set)  # (player, season) -> teams
     part_rows, fifty_rows, adj_done = [], [], set()
@@ -310,6 +312,7 @@ def merge(history, meta, live, use_feed_ids=False):
                 bov[(st_, bt, mi, over)].update(bf=1, ru=bat_runs, f4=four, s6=six, st=street, db=dot)
             if out_p >= 0:
                 bov[(out_p, bt, mi, over)]["out"] += 1
+            tov[(bt, mi, over)].update(ru=scored, bb=legal, wk=team_wkt, ex=extra, s6=six, stc=street)
             wov[(bw_, ft, mi, over)].update(bb=legal, rc=conceded, wk=bowler_wkt, wd=int(wide), nb=int(nb), db=dot, sc=six, stc=street)
             it = innings_tot[(mi, inn)]
             it.update(runs=scored, wkts=team_wkt, balls=legal)
@@ -374,6 +377,7 @@ def merge(history, meta, live, use_feed_ids=False):
     put("fld", fld, ["p", "t", "m", "f"])
     put("bov", bov, ["p", "t", "m", "o"])
     put("wov", wov, ["p", "t", "m", "o"])
+    put("tov", tov, ["t", "m", "o"])
     put("fov", fov, ["p", "t", "m", "o"])
     d["pairs"]["rows"] += [[b_, w_, m_] + [int(c[x]) for x in d["pairs"]["cols"][3:]] for (b_, w_, m_), c in sorted(pairs.items()) if c["balls"] or c["out"]]
     d["ovf"]["rows"] += [[m_, t_, o_, v] for (m_, t_, o_), v in sorted(ovf.items()) if v]
@@ -420,6 +424,25 @@ def merge(history, meta, live, use_feed_ids=False):
     report.update(matches=len(matches), new_players=nm.new_players, new_teams=nm.new_teams)
     d["live"] = report
     return d
+
+
+TOV_COLS = ["t", "m", "o", "ru", "bb", "wk", "ex", "s6", "stc"]
+
+
+def _add_over_totals(d, meta):
+    """d["tov"]: each over's full total for the batting side (bat runs and every extra), for the team over records.
+    A history built from the master workbook has it already; the older history.json gets Seasons 1-3's from
+    over_totals.json (meta["over_totals"], by match id and team code). The live season's are added from its balls."""
+    if "tov" in d:
+        return
+    rows, src = [], meta.get("over_totals") or {}
+    mi = {m["id"]: i for i, m in enumerate(d["matches"])}
+    ti = {t[0]: i for i, t in enumerate(d["teams"])}
+    for r in src.get("rows", []):
+        r = dict(zip(src["cols"], r))
+        if r["match"] in mi and r["team"] in ti:
+            rows.append([ti[r["team"]], mi[r["match"]]] + [int(r[c]) for c in TOV_COLS[2:]])
+    d["tov"] = {"cols": list(TOV_COLS), "rows": rows}
 
 
 def _apply_merges(d, meta, merged):
