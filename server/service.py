@@ -61,6 +61,14 @@ def load_json(name):
         return json.load(f)
 
 
+def load_meta():
+    """history_meta.json, with Seasons 1-3's stored batting orders (batting_order.json) when the file is there."""
+    meta = load_json("history_meta.json")
+    if (HERE / "batting_order.json").exists():
+        meta["batting_order"] = load_json("batting_order.json")
+    return meta
+
+
 def make_source():
     kind = os.environ.get("ISPL_SOURCE", "none").lower()
     if kind == "api":
@@ -78,7 +86,7 @@ def refresher(source, every):
     # Serve Seasons 1-3 straight away, so the page and /healthz are up while the first (possibly slow) API read runs
     try:
         hist_mtime = (HERE / "history.json").stat().st_mtime
-        history, meta = load_json("history.json"), load_json("history_meta.json")
+        history, meta = load_json("history.json"), load_meta()
         STATE.publish(transform.merge(history, meta, sources.NoSource().fetch()), None)
         log.info("version %s: Seasons 1-3 ready; reading the live season from the source", STATE.version)
     except Exception as e:
@@ -88,7 +96,7 @@ def refresher(source, every):
         try:
             m = (HERE / "history.json").stat().st_mtime
             if m != hist_mtime:  # a new Excel build was dropped in: pick it up without a restart
-                history, meta, hist_mtime = load_json("history.json"), load_json("history_meta.json"), m
+                history, meta, hist_mtime = load_json("history.json"), load_meta(), m
             live = source.fetch()
             fp = hashlib.sha1(json.dumps([hist_mtime, live], sort_keys=True, default=str).encode()).hexdigest()
             if fp != STATE.fingerprint:

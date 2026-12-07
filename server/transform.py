@@ -176,6 +176,9 @@ def merge(history, meta, live, use_feed_ids=False):
             balls_by[_clean(b["match_id"])].append(b)
     matches = [m for m in matches if balls_by.get(_clean(m["match_id"]))]  # a match appears once its first ball is bowled
     if not matches:
+        nm = _Names(d, meta, use_feed_ids)
+        _add_squads(d, nm, live)
+        _add_positions(d, nm, meta)
         d["live"] = report
         return d
     for s in sorted({int(m["season"]) for m in matches}):
@@ -411,6 +414,48 @@ def merge(history, meta, live, use_feed_ids=False):
         })
         if not done:
             report["live_matches"].append(mid)
+    _add_squads(d, nm, live)
+    _add_positions(d, nm, meta, matches, MI)
     report.update(matches=len(matches), new_players=nm.new_players, new_teams=nm.new_teams)
     d["live"] = report
     return d
+
+
+def _add_positions(d, nm, meta, matches=(), MI=None):
+    """d["pos"]: each batter's stored batting order, [match, player, order]. Seasons 1-3 from batting_order.json
+    (MatchSquad.BattingOrder, by match id and player id, loaded into meta by the service); the live season from each
+    match's squads. The page works positions out from the partnerships where none is stored."""
+    rows = set()
+    mix = {m["id"]: i for i, m in enumerate(d["matches"])}
+    pix = {p["n"]: i for i, p in enumerate(d["players"])}
+    fid = meta.get("feed_id", {}) if meta else {}
+    for mid, pid, bo in ((meta or {}).get("batting_order") or {}).get("rows", []):
+        m, p = mix.get(mid), pix.get(fid.get(str(pid), ""))
+        if m is not None and p is not None:
+            rows.add((m, p, int(bo)))
+    for mt in matches:
+        mi = (MI or {}).get(_clean(mt["match_id"]))
+        for o in mt.get("batting_order") or []:
+            p = nm.player(o.get("name"), o.get("pid"), nm.team(o.get("team"), o.get("team")))
+            if mi is not None and p >= 0 and o.get("bo"):
+                rows.add((mi, p, int(o["bo"])))
+    d["pos"] = {"cols": ["m", "p", "bo"], "rows": [list(r) for r in sorted(rows)]}
+
+
+def _add_squads(d, nm, live):
+    """d["squad"]: the latest live season's registered squads as [team, player] pairs (players who haven't played yet
+    are added with no matches), for the Player leaderboard's Squad filter. None when the source has no squads."""
+    rows = live.get("squads") or []
+    if not rows:
+        d["squad"] = None
+        return
+    season = max(int(r["season"]) for r in rows)
+    pairs = set()
+    for r in rows:
+        if int(r["season"]) != season:
+            continue
+        t = nm.team(r.get("team_name"), r.get("team"))
+        p = nm.player(r.get("name"), r.get("pid"), t)
+        if p >= 0:
+            pairs.add((t, p))
+    d["squad"] = {"season": f"Season {season}", "rows": sorted(pairs)}

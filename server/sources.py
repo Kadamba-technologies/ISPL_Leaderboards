@@ -122,6 +122,7 @@ class ApiSource:
         self.timeout, self.clock, self.today = timeout, clock, today
         self.cache, self.errors = {}, {}  # match key -> what was last read; match key -> the last error logged
         self.teams, self.teams_at = {}, None
+        self.squads, self.squads_at = [], None  # the live seasons' registered squads (the Player leaderboard's Squad filter)
         self.calls = 0
 
     def _get(self, path):
@@ -138,7 +139,7 @@ class ApiSource:
         if self.teams_at is None or now - self.teams_at >= self.TEAMS:
             self.teams = {_col(t, "TeamId", what="team"): t for t in self._get("/teams")}
             self.teams_at = now
-        out = {"matches": [], "balls": [], "fifty": []}
+        out = {"matches": [], "balls": [], "fifty": [], "squads": self._squads(now)}
         listed = set()
         for season in self.seasons:
             for row in self._get(f"/matches?seasonId={season}"):
@@ -160,6 +161,21 @@ class ApiSource:
         for key in set(self.cache) - listed:
             del self.cache[key]
         return out
+
+    def _squads(self, now):
+        """Each live season's registered squads, read as often as the teams; a failed read keeps the last ones."""
+        if self.squads_at is None or now - self.squads_at >= self.TEAMS:
+            try:
+                rows = []
+                for season in self.seasons:
+                    for r in self._get(f"/seasons/{season}/squads"):
+                        rows.append({"season": season, "team": _txt(r.get("TeamId")), "team_name": _txt(r.get("TeamName")),
+                                     "pid": r.get("PlayerId"), "name": _txt(r.get("DisplayName")) or _txt(r.get("PlayerName"))})
+                self.squads, self.squads_at = rows, now
+            except (ApiError, OSError, ValueError) as e:
+                log.warning("season squads: %s (keeping what was read before)", e)
+                self.squads_at = now
+        return self.squads
 
     @staticmethod
     def _done(m):
@@ -280,6 +296,15 @@ class ApiSource:
                  "captain_1": pn(captain.get(t1)), "captain_1_id": ids(captain.get(t1)),
                  "captain_2": pn(captain.get(t2)), "captain_2_id": ids(captain.get(t2)),
                  "player_of_match": pn(mom), "player_of_match_id": ids(mom)}
+        # each batter's stored batting order (MatchSquad.BattingOrder), for the Player leaderboard's batting position
+        order, seen = [], set()
+        for s in (full.get("squads") or []) + (squads or []):
+            pid = s.get("PlayerId")
+            if pid is None or pid in seen or not _bit(s.get("DidBat")) or not _int(s.get("BattingOrder")):
+                continue
+            seen.add(pid)
+            order.append({"pid": pid, "name": pn(pid), "team": _txt(s.get("TeamId")), "bo": _int(s.get("BattingOrder"))})
+        match["batting_order"] = order
         return {"match": match, "balls": balls, "fifty": fifty}
 
 
