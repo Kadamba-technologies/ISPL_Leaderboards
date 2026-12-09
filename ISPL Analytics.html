@@ -164,7 +164,7 @@ const okF=(m,bt,o,p)=>f==0?true:f==4?(MT[m].ca==p||MT[m].cb==p):((OVF.get(m*1000
 const add=(rows,side,keys)=>{const M=new Map();rows.forEach(r=>{if(r.o<rg[0]||r.o>rg[1]||!okF(r.m,side(r),r.o,r.p))return;const k=r.p*1000+r.m;let o=M.get(k);
 if(!o){o={p:r.p,t:r.t,m:r.m,f};keys.forEach(x=>o[x]=0);M.set(k,o)}keys.forEach(x=>o[x]+=r[x])});return[...M.values()]};
 const opp=r=>oppT(MT[r.m],r.t);
-return SC[key]={bat:add(BOV,r=>r.t,['ru','bf','f4','s6','st','db','out']),bowl:add(WOV,opp,['bb','rc','wk','md','wd','nb','db','sc','stc']),fld:add(FOV,opp,['ct','ro','st'])}}
+return SC[key]={bat:add(BOV,r=>r.t,['ru','bf','f4','s6','st','db','out']),bowl:add(WOV,opp,['bb','rc','wk','md','wm','wd','nb','db','sc','stc']),fld:add(FOV,opp,['ct','ro','st'])}}
 
 /* ---------- player totals for a filter, seasons and overs range, added up from innings rows ---------- */
 const AC={};
@@ -177,7 +177,7 @@ if(r.ru>o.hi.hs||(r.ru==o.hi.hs&&r.bf<o.hi.b))o.hi={hs:r.ru,b:r.bf,no:!r.out,...
 put(o,'s6',r.s6,inf);put(o,'f4',r.f4,inf);put(o,'bd',r.f4+r.s6+r.st/9,inf);put(o,'st',r.st,inf);put(o,'db',r.db,inf)});
 if(!bp)src.bowl.forEach(r=>{const m=MT[r.m];if(!sel[m.s]||(vs>=0&&oppT(m,r.t)!=vs)||!sideOK(io,m,r.t))return;const o=get(r.p,r.t,m.s);o.ms.add(r.m);if(!(r.bb>0||r.wd+r.nb>0))return;
 const inf={m:r.m,opp:oppT(m,r.t)};o.binn++;o.bb+=r.bb;o.rc+=r.rc;o.wk+=r.wk;o.md+=r.md;o.wd+=r.wd;o.nb+=r.nb;o.dbw+=r.db;o.sc+=r.sc;o.stc+=r.stc;if(r.wk>=3)o.w3++;if(r.wk>=5)o.w5++;
-put(o,'dbw',r.db,inf);put(o,'md',r.md,inf);put(o,'wd',r.wd,inf);put(o,'nb',r.nb,inf);put(o,'sc',r.sc,inf);put(o,'stc',r.stc,inf);
+put(o,'dbw',r.db,inf);put(o,'md',r.md,inf);put(o,'wm',r.wm,inf);put(o,'wd',r.wd,inf);put(o,'nb',r.nb,inf);put(o,'sc',r.sc,inf);put(o,'stc',r.stc,inf);
 const v=r.wk*1000-r.rc;if(!o.ib.bbi||v>o.ib.bbi.v)o.ib.bbi={v,w:r.wk,r:r.rc,b:r.bb,...inf}});
 if(!bp)src.fld.forEach(r=>{const m=MT[r.m];if(!sel[m.s]||(vs>=0&&oppT(m,r.t)!=vs)||!sideOK(io,m,r.t))return;const o=get(r.p,r.t,m.s);o.ms.add(r.m);o.ct+=r.ct;o.ro+=r.ro;o.stp+=r.st});
 if(f==4&&isFull(rg)&&!bp)MT.forEach((m,i)=>{if(!sel[m.s])return;[[m.ca,m.a],[m.cb,m.b]].forEach(([p,t])=>{if(p>=0&&(vs<0||oppT(m,t)==vs)&&sideOK(io,m,t))get(p,t,m.s).ms.add(i)})});
@@ -195,17 +195,17 @@ if(r.ru>a.hi.hs)a.hi={hs:r.ru,wk:r.wk,b:r.bf,...ia};
 put(a,'s6',r.s6,ia);put(a,'f4',r.f4,ia);put(a,'bd',r.f4+r.s6+r.st/9,ia);put(a,'st',r.st,ia);put(a,'db',r.db,ia);}
 if((vs<0||r.t==vs)&&sideOK(io,m,op)){const w=get(op);w.ms.add(r.m);
 w.binn++;w.bb+=r.bf;w.rc+=r.ru;w.wk+=r.wk;w.md+=r.md;w.wd+=r.wd;w.nb+=r.nb;w.dbw+=r.db;w.sc+=r.s6;w.stc+=r.st;
-put(w,'dbw',r.db,iw);put(w,'md',r.md,iw);put(w,'wd',r.wd,iw);put(w,'nb',r.nb,iw);put(w,'sc',r.s6,iw);put(w,'stc',r.st,iw);
+put(w,'dbw',r.db,iw);put(w,'md',r.md,iw);put(w,'wm',r.wm,iw);put(w,'wd',r.wd,iw);put(w,'nb',r.nb,iw);put(w,'sc',r.s6,iw);put(w,'stc',r.st,iw);
 const v=r.wk*1000-r.ru;if(!w.ib.bbi||v>w.ib.bbi.v)w.ib.bbi={v,w:r.wk,r:r.ru,b:r.bf,...iw}}});
 FLD.forEach(r=>{if(r.f!=f)return;const m=MT[r.m];if(!sel[m.s]||(vs>=0&&oppT(m,r.t)!=vs)||!sideOK(io,m,r.t))return;const o=get(r.t);o.ms.add(r.m);o.ct+=r.ct;o.ro+=r.ro;o.stp+=r.st});
 return TC[key]=[...M.values()].map(o=>{o.mat=o.ms.size;if(o.hi.hs<0)o.hi={hs:0,b:0};return o})}
 
 /* ---------- innings-wise rows ---------- */
 function batInnsRows(f,sel,ids,rg=FULL,vs=-1,io=0,bp=''){return srcRows(f,rg).bat.filter(r=>sel[MT[r.m].s]&&posOK(bp,r.m,r.p)&&(vs<0||oppT(MT[r.m],r.t)==vs)&&sideOK(io,MT[r.m],r.t)&&ids.has(r.p)&&(r.bf>0||r.out)).map(r=>{const m=MT[r.m];return{n:P[r.p].n,t:r.t,mi:r.m,m,dt:m.date,opp:oppT(m,r.t),ru:r.ru,bf:r.bf,f4:r.f4,s6:r.s6,st:r.st,db:r.db,out:!!r.out}})}
-function bowlInnsRows(f,sel,ids,rg=FULL,vs=-1,io=0){return srcRows(f,rg).bowl.filter(r=>sel[MT[r.m].s]&&(vs<0||oppT(MT[r.m],r.t)==vs)&&sideOK(io,MT[r.m],r.t)&&ids.has(r.p)&&(r.bb>0||r.wd+r.nb>0)).map(r=>{const m=MT[r.m];return{n:P[r.p].n,t:r.t,mi:r.m,m,dt:m.date,opp:oppT(m,r.t),b:r.bb,md:r.md,ru:r.rc,w:r.wk,dw:r.db,wd:r.wd,nb:r.nb,sc:r.sc,stc:r.stc}})}
+function bowlInnsRows(f,sel,ids,rg=FULL,vs=-1,io=0){return srcRows(f,rg).bowl.filter(r=>sel[MT[r.m].s]&&(vs<0||oppT(MT[r.m],r.t)==vs)&&sideOK(io,MT[r.m],r.t)&&ids.has(r.p)&&(r.bb>0||r.wd+r.nb>0)).map(r=>{const m=MT[r.m];return{n:P[r.p].n,t:r.t,mi:r.m,m,dt:m.date,opp:oppT(m,r.t),b:r.bb,md:r.md,wm:r.wm,ru:r.rc,w:r.wk,dw:r.db,wd:r.wd,nb:r.nb,sc:r.sc,stc:r.stc}})}
 function teamInnsRows(f,sel,ids,bat,vs=-1,io=0){const out=[];TMR.forEach(r=>{if(r.f!=f)return;const m=MT[r.m];if(!sel[m.s])return;const op=oppT(m,r.t),t=bat?r.t:op;if(!ids.has(t)||(vs>=0&&(bat?op:r.t)!=vs)||!sideOK(io,m,t))return;
 const base={n:TEAMS[t][1],t,mi:r.m,m,dt:m.date,opp:bat?op:r.t,won:m.w==t,res:m.w<0?'No result':m.w==t?'Won':'Lost'};
-out.push(bat?{...base,ru:r.ru,wk:r.wk,bf:r.bf,f4:r.f4,s6:r.s6,st:r.st,db:r.db}:{...base,b:r.bf,md:r.md,ru:r.ru,w:r.wk,dw:r.db,wd:r.wd,nb:r.nb,sc:r.s6,stc:r.st})});return out}
+out.push(bat?{...base,ru:r.ru,wk:r.wk,bf:r.bf,f4:r.f4,s6:r.s6,st:r.st,db:r.db}:{...base,b:r.bf,md:r.md,wm:r.wm,ru:r.ru,w:r.wk,dw:r.db,wd:r.wd,nb:r.nb,sc:r.s6,stc:r.st})});return out}
 
 /* ---------- points table: league matches, 2 a win, an all-out innings counts as 10 overs ---------- */
 const ptsTable=s=>{const r={},faced=(b,w)=>w>=10?60:b;
@@ -254,7 +254,7 @@ C.ov={l:'Overs',v:r=>ov(r.bb),s:r=>r.bb};C.bfo={l:'Overs',v:r=>ov(r.bf),s:r=>r.b
 C.hs={l:'HS',v:r=>r.hi.hs,sh:r=>r.hi.m==null?'–':r.team?r.hi.hs+'/'+r.hi.wk:r.hi.hs+(r.hi.no?'*':''),f:r=>{const h=r.hi;return h.m==null?'–':r.team?`${h.hs}/${h.wk} (${ov(h.b)})`:`${h.hs}${h.no?'*':''} (${h.b})`}};
 C.avg={l:'Avg',v:r=>r.out?r.ru/r.out:Infinity,d:1};C.sr={l:'SR',v:r=>r.bf?r.ru/r.bf*100:0,d:0};C.rr={l:'RR',v:r=>r.bf?r.ru/r.bf*6:0,d:2};
 C.econ={l:'Econ',v:r=>r.bb?r.rc/r.bb*6:Infinity,d:1};C.bavg={l:'Avg',v:r=>r.wk?r.rc/r.wk:Infinity,d:1};C.bsr={l:'SR',v:r=>r.wk?r.bb/r.wk:Infinity,d:1};
-const IC=[['i6','6s','s6'],['i4','4s','f4'],['ibd','Boundaries','bd'],['ist','Street runs','st'],['idb','Dot balls','db'],['idw','Dot balls','dbw'],['imd','Maidens','md'],['iwd','Wides','wd'],['inb','No balls','nb'],['isc','6s conceded','sc'],['istc','Street conceded','stc']];
+const IC=[['i6','6s','s6'],['i4','4s','f4'],['ibd','Boundaries','bd'],['ist','Street runs','st'],['idb','Dot balls','db'],['idw','Dot balls','dbw'],['imd','Maidens','md'],['iwm','Wkt maidens','wm'],['iwd','Wides','wd'],['inb','No balls','nb'],['isc','6s conceded','sc'],['istc','Street conceded','stc']];
 IC.forEach(([k,l,x])=>C[k]={l,v:r=>(r.ib[x]||{v:0}).v});
 C.bbi={l:'BBI',v:r=>r.ib.bbi?r.ib.bbi.v:-9999,sh:r=>r.ib.bbi?r.ib.bbi.w+'/'+r.ib.bbi.r:'–',f:r=>{const b=r.ib.bbi;return b?b.w+'/'+b.r+' ('+ov(b.b)+')':'–'}};
 [['dto','50-50 overs'],['dtw','Won'],['dtl','Lost'],['dtd','Defended'],['dtr','Runs in the over'],['dtb','Bonus runs'],['dtn','Penalty runs']].forEach(([k,l])=>C[k]={l,v:r=>r[k]});
@@ -266,24 +266,24 @@ const T=()=>1;
 const val=(k,r)=>k=='n'?r.n:k=='tm'?TEAMS[r.t][0]:C[k].s?C[k].s(r):C[k].v(r);
 const cmp=(k,d)=>(a,b)=>{const x=val(k,a),y=val(k,b);if(typeof x=='number'&&isFinite(x)!=isFinite(y))return isFinite(x)?-1:1;const r=typeof x=='string'?x.localeCompare(y):x<y?-1:x>y?1:0;return d?-r:r};
 /* single-innings record categories: the innings-table column each one sorts */
-const CATK={hs:'ru',i6:'s6',i4:'f4',ibd:'bd',ist:'st',idb:'db',bbi:'w',idw:'dw',imd:'md',iwd:'wd',inb:'nb',isc:'sc',istc:'stc'};
+const CATK={hs:'ru',i6:'s6',i4:'f4',ibd:'bd',ist:'st',idb:'db',bbi:'w',idw:'dw',imd:'md',iwm:'wm',iwd:'wd',inb:'nb',isc:'sc',istc:'stc'};
 
 const BATG=['Batting',[['Most runs','ru'],['Highest score','hs'],['Highest strike rate','sr'],['Most fifties','f50'],['Most fours','f4'],['Most sixes','s6'],['Most boundaries','bd'],['Most street runs','st'],['Most ducks','dk']],['mat','inn','ru','bf','hs','avg','sr','f50','dk','f4','s6','bd','st'],r=>r.inn>0];
 const BOWLG=['Bowling',[['Most overs bowled','ov'],['Most wickets','wk'],['Best bowling figures in an inns','bbi'],['Most maidens','md'],['Most wides','wd'],['Most no balls','nb'],['Most 3fers','w3'],['Most 5fers','w5'],['Most dot balls','dbw']],['mat','binn','ov','wk','bbi','bavg','bsr','econ','dbw','md','wd','nb','w3','w5'],r=>r.binn>0];
 const FLDC=[['Most dismissals','fd'],['Most catches','ct'],['Most run-outs','ro']],FLDK=['mat','fd','ct','ro','stp'];
 const IBAT=[['Highest score in an inns','hs'],['Most sixes in an inns','i6'],['Most fours in an inns','i4'],['Most boundaries in an inns','ibd'],['Most street runs in an inns','ist'],['Most dot balls faced in an inns','idb']];
-const IBOWL=[['Best bowling figures in an inns','bbi'],['Most dot balls in an inns','idw'],['Most maidens in an inns','imd'],['Most wides bowled in an inns','iwd'],['Most no balls bowled in an inns','inb'],['Most sixes conceded in an inns','isc'],['Most street runs conceded in an inns','istc']];
+const IBOWL=[['Best bowling figures in an inns','bbi'],['Most dot balls in an inns','idw'],['Most maidens in an inns','imd'],['Most wicket maidens in an inns','iwm'],['Most wides bowled in an inns','iwd'],['Most no balls bowled in an inns','inb'],['Most sixes conceded in an inns','isc'],['Most street runs conceded in an inns','istc']];
 const PG={
 players:{h:'Player leaderboard',tm:1,rows:(f,g)=>pAgg(f,ls,orng,oppSel,bo,g==0||g==3?bpos:''),groups:[BATG,BOWLG,['Fielding',FLDC,FLDK,r=>r.ct+r.ro+r.stp>0],
 ['Individual batting',IBAT,['mat','inn','hs','i6','i4','ibd','ist','idb'],r=>r.inn>0],
-['Individual bowling',IBOWL,['mat','binn','bbi','idw','imd','iwd','inb','isc','istc'],r=>r.binn>0],
+['Individual bowling',IBOWL,['mat','binn','bbi','idw','imd','iwm','iwd','inb','isc','istc'],r=>r.binn>0],
 ['General',[['Most matches','mat'],['Most innings','inn']],['mat','inn'],r=>r.mat>0]]},
 teams:{h:'Team leaderboard',rows:f=>tAgg(f,ls,oppSel,bo),groups:[
 ['Batting',[['Most runs','ru'],['Highest score','hs'],['Highest run rate','rr'],['Most fours','f4'],['Most sixes','s6'],['Most boundaries','bd'],['Most street runs','st']],['mat','inn','ru','bfo','hs','avg','rr','f4','s6','bd','st'],T],
 ['Bowling',[['Most overs bowled','ov'],['Most wickets','wk'],['Best bowling figures in an inns','bbi'],['Most maidens','md'],['Most wides','wd'],['Most no balls','nb'],['Most extras','ex']],['mat','binn','ov','wk','bbi','bavg','bsr','econ','md','wd','nb','ex'],T],
 ['Fielding',FLDC,FLDK,T],
 ['Innings batting',IBAT,['mat','inn','hs','i6','i4','ibd','ist','idb'],T],
-['Innings bowling',IBOWL,['mat','binn','bbi','idw','imd','iwd','inb','isc','istc'],T],
+['Innings bowling',IBOWL,['mat','binn','bbi','idw','imd','iwm','iwd','inb','isc','istc'],T],
 ['General',[['Most matches','mat'],['Most innings','inn']],['mat','inn'],T]]},
 results:{h:'Team results',rows:(f,g)=>g==1?dtRows():teamResS(),groups:[['Results',[['Most matches','mat'],['Most wins','wins'],['Most losses','losses'],['Best win %','wp']],['mat','wins','losses','wp'],T],
 ['Double trouble',[['Most 50-50 overs won','dtw'],['Best win %','dtp'],['Most defended','dtd'],['Most net runs','dtnet']],['dto','dtw','dtl','dtp','dtd','dtr','dtb','dtn','dtnet'],T]]},
@@ -303,9 +303,9 @@ const INL=['tm','dt','op','ou','re'],f1=v=>v.toFixed(1);
 const MTC=['mt','Match',r=>r.mi,r=>mS(r.m)];
 const BDC=['bd','Boundaries',r=>r.f4+r.s6+r.st/9],WKC=['w','Wkts',r=>r.w*1000-r.ru,r=>r.w];
 const INC={bat:[['n','Player',r=>r.n],['tm','Team',r=>TEAMS[r.t][0],r=>tc(r.t)],MTC,['dt','Date',r=>r.dt],['op','Opponent',r=>TEAMS[r.opp][0],r=>tc(r.opp)],['ru','Runs',r=>r.ru*1000-r.bf,r=>r.ru+(r.out?'':'*')],['bf','Balls',r=>r.bf],['sr','SR',r=>r.bf?r.ru/r.bf*100:0,r=>f1(r.bf?r.ru/r.bf*100:0)],['f4','4s',r=>r.f4],['s6','6s',r=>r.s6],['st','Street runs',r=>r.st],BDC,['db','Dot balls',r=>r.db],['ou','Status',r=>+r.out,r=>r.out?'Out':'Not out']],
-bowl:[['n','Player',r=>r.n],['tm','Team',r=>TEAMS[r.t][0],r=>tc(r.t)],MTC,['dt','Date',r=>r.dt],['op','Opponent',r=>TEAMS[r.opp][0],r=>tc(r.opp)],['ov','Overs',r=>r.b,r=>ov(r.b)],['md','Maidens',r=>r.md],['ru','Runs',r=>r.ru],WKC,['ec','Econ',r=>r.b?r.ru/r.b*6:0,r=>(r.b?r.ru/r.b*6:0).toFixed(2)],['dw','Dot balls',r=>r.dw],['wd','Wides',r=>r.wd],['nb','No balls',r=>r.nb],['sc','6s conceded',r=>r.sc],['stc','Street conceded',r=>r.stc]]};
+bowl:[['n','Player',r=>r.n],['tm','Team',r=>TEAMS[r.t][0],r=>tc(r.t)],MTC,['dt','Date',r=>r.dt],['op','Opponent',r=>TEAMS[r.opp][0],r=>tc(r.opp)],['ov','Overs',r=>r.b,r=>ov(r.b)],['md','Maidens',r=>r.md],['wm','Wkt maidens',r=>r.wm],['ru','Runs',r=>r.ru],WKC,['ec','Econ',r=>r.b?r.ru/r.b*6:0,r=>(r.b?r.ru/r.b*6:0).toFixed(2)],['dw','Dot balls',r=>r.dw],['wd','Wides',r=>r.wd],['nb','No balls',r=>r.nb],['sc','6s conceded',r=>r.sc],['stc','Street conceded',r=>r.stc]]};
 const INT={bat:[['n','Team',r=>r.n],MTC,['dt','Date',r=>r.dt],['op','Opponent',r=>TEAMS[r.opp][0],r=>tc(r.opp)],['ru','Runs',r=>r.ru*1000-r.bf,r=>r.ru],['wk','Wkts lost',r=>r.wk],['bf','Overs',r=>r.bf,r=>ov(r.bf)],['rr','RR',r=>r.bf?r.ru/r.bf*6:0,r=>(r.bf?r.ru/r.bf*6:0).toFixed(2)],['f4','4s',r=>r.f4],['s6','6s',r=>r.s6],['st','Street runs',r=>r.st],BDC,['db','Dot balls',r=>r.db],['re','Result',r=>+r.won,r=>r.res]],
-bowl:[['n','Team',r=>r.n],MTC,['dt','Date',r=>r.dt],['op','Opponent',r=>TEAMS[r.opp][0],r=>tc(r.opp)],['ov','Overs',r=>r.b,r=>ov(r.b)],['md','Maidens',r=>r.md],['ru','Runs',r=>r.ru],WKC,['ec','Econ',r=>r.b?r.ru/r.b*6:0,r=>(r.b?r.ru/r.b*6:0).toFixed(2)],['dw','Dot balls',r=>r.dw],['wd','Wides',r=>r.wd],['nb','No balls',r=>r.nb],['sc','6s conceded',r=>r.sc],['stc','Street conceded',r=>r.stc],['re','Result',r=>+r.won,r=>r.res]]};
+bowl:[['n','Team',r=>r.n],MTC,['dt','Date',r=>r.dt],['op','Opponent',r=>TEAMS[r.opp][0],r=>tc(r.opp)],['ov','Overs',r=>r.b,r=>ov(r.b)],['md','Maidens',r=>r.md],['wm','Wkt maidens',r=>r.wm],['ru','Runs',r=>r.ru],WKC,['ec','Econ',r=>r.b?r.ru/r.b*6:0,r=>(r.b?r.ru/r.b*6:0).toFixed(2)],['dw','Dot balls',r=>r.dw],['wd','Wides',r=>r.wd],['nb','No balls',r=>r.nb],['sc','6s conceded',r=>r.sc],['stc','Street conceded',r=>r.stc],['re','Result',r=>+r.won,r=>r.res]]};
 function innBlock(s,rows,gn,pn,f){const tm=pn=='teams',bat=gn.endsWith('batting'),cols=(tm?INT:INC)[bat?'bat':'bowl'],ttl=tm?(bat?'Team batting innings wise':'Team bowling innings wise'):(bat?'Batter innings wise':'Bowler innings wise');
 const ids=new Set(rows.map(r=>tm?r.t:r.i));let data=tm?teamInnsRows(f,ls,ids,bat,oppSel,bo):bat?batInnsRows(f,ls,ids,orng,oppSel,bo,bpos):bowlInnsRows(f,ls,ids,orng,oppSel,bo);
 const qq=qi.trim().toLowerCase();if(qq)data=data.filter(r=>(r.n+' '+TEAMS[r.t][1]+' '+TEAMS[r.t][0]).toLowerCase().includes(qq));
@@ -581,6 +581,14 @@ BAT=rowsOf(D.bat);BOWL=rowsOf(D.bowl);TMR=rowsOf(D.team);PAIRS=rowsOf(D.pairs);
 BPOOL=[...new Set(PAIRS.map(r=>r.b))];WPOOL=[...new Set(PAIRS.map(r=>r.w))];
 MT.forEach((m,i)=>{m.i=i});FLD=rowsOf(D.fld);PART=rowsOf(D.part);
 BOV=rowsOf(D.bov);WOV=rowsOf(D.wov);TOV=D.tov?rowsOf(D.tov):[];FOV=rowsOf(D.fov);OVF=new Map(D.ovf.rows.map(([m,t,o,f])=>[m*10000+t*100+o,f]));FIFTY=rowsOf(D.fifty);HAT=D.hat?rowsOf(D.hat):[];
+/* wicket maidens (wm): a maiden over (a full over, no runs off the bowler) in which the bowler took a wicket. Counted from the
+   over rows onto each innings row, per filter the way the over-range rows pick overs: every over for Overall and As captain,
+   the flagged overs for Powerplay, Tape ball and Double trouble. Team rows are keyed by the batting side */
+WOV.forEach(r=>{r.wm=r.md&&r.wk>0?1:0});
+{const WMP=new Map(),WMT=new Map(),inc=(M,k)=>M.set(k,(M.get(k)||0)+1);
+WOV.forEach(r=>{if(!r.wm)return;const bt=oppT(MT[r.m],r.t),fl=OVF.get(r.m*10000+bt*100+r.o)||0;
+for(let f=0;f<=4;f++)if(f==0||f==4||fl&(1<<(f-1))){inc(WMP,(r.p*1000+r.m)*10+f);inc(WMT,(bt*1000+r.m)*10+f)}});
+BOWL.forEach(r=>{r.wm=WMP.get((r.p*1000+r.m)*10+r.f)||0});TMR.forEach(r=>{r.wm=WMT.get((r.t*1000+r.m)*10+r.f)||0})}
 POS=new Map();(D.pos?rowsOf(D.pos):[]).forEach(r=>POS.set(r.m*1000+r.p,r.bo));
 /* where no order is stored (an older data file): from the partnerships, the 1st stand's batters are 1 and 2 and each later stand brings in the next */
 {const have=new Set([...POS.keys()].map(k=>Math.floor(k/1000))),nx=new Map();[...PART].filter(r=>!have.has(r.m)).sort((a,b)=>a.m-b.m||a.t-b.t||a.w-b.w).forEach(r=>{const k=r.m*100+r.t;let n=nx.get(k)||0;[r.a,r.b].forEach(p=>{if(p>=0&&!POS.has(r.m*1000+p))POS.set(r.m*1000+p,++n)});nx.set(k,n)})}
