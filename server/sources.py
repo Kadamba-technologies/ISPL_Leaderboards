@@ -318,6 +318,10 @@ class ApiSource:
             seen.add(pid)
             order.append({"pid": pid, "name": pn(pid), "team": _txt(s.get("TeamId")), "bo": _int(s.get("BattingOrder"))})
         match["batting_order"] = order
+        # the player marked as wicketkeeper for each side (MatchSquad.IsWicketKeeper), for the "Fielded as" filter
+        keep = {(s["PlayerId"], _txt(s.get("TeamId"))) for s in (full.get("squads") or []) + (squads or [])
+                if s.get("PlayerId") is not None and _bit(s.get("IsWicketKeeper"))}
+        match["keepers"] = [{"pid": pid, "name": pn(pid), "team": t} for pid, t in sorted(keep)]
         return {"match": match, "balls": balls, "fifty": fifty}
 
 
