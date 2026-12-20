@@ -262,7 +262,14 @@ const boRow=()=>`<div class="row"><span class="lab">Innings</span>${[['Both',0],
 const oppRow=()=>`<div class="row"><label class="lab" for="oppsel">Opponent</label><select id="oppsel" aria-label="Opponent"><option value="-1">All teams</option>${TEAMS.map((t,i)=>`<option value="${i}" ${i==oppSel?'selected':''}>${esc(t[1])}</option>`).join('')}</select></div>`;
 const OV10=[1,2,3,4,5,6,7,8,9,10];
 const oversRow=()=>`<div class="row"><label class="lab" for="or1">Overs</label><select id="or1" aria-label="From over">${OV10.map(o=>`<option value="${o}" ${o==orng[0]?'selected':''}>${o}</option>`).join('')}</select><span class="mut">to</span><select id="or2" aria-label="To over">${OV10.map(o=>`<option value="${o}" ${o==orng[1]?'selected':''}>${o}</option>`).join('')}</select></div>`;
-function teamResS(){return TEAMS.map((tm,t)=>({n:tm[1],t,...rs(t,s=>ss[s],bo)})).filter(r=>r.mat>0).filter(r=>r.n.toLowerCase().includes(q.trim().toLowerCase()))}
+/* winning and losing runs: team t's finished matches in date order, in the seasons and innings picked. A run carries on from one
+   season into the next, but not over a season that isn't picked; a match with no winner ends it. cur is the run the team is on now */
+function streaks(t,ok,io=0){const o={cw:{v:0},cl:{v:0},cur:{v:0}};let k='',n=0,a=null,ps=-1;
+MT.forEach(m=>{if(m.live||!ok(m.s)||(m.a!=t&&m.b!=t)||!sideOK(io,m,t))return;const w=m.w<0?'':m.w==t?'cw':'cl';
+if(!w){k='';n=0;o.cur={v:0};return}let gap=false;for(let s=ps+1;s<m.s;s++)if(ps>=0&&!ok(s))gap=true;
+if(w==k&&!gap)n++;else{k=w;n=1;a=m}ps=m.s;
+o.cur={v:n,w,a,b:m};if(n>o[w].v)o[w]=o.cur});return o}
+function teamResS(){return TEAMS.map((tm,t)=>({n:tm[1],t,...rs(t,s=>ss[s],bo),...streaks(t,s=>ss[s],bo)})).filter(r=>r.mat>0).filter(r=>r.n.toLowerCase().includes(q.trim().toLowerCase()))}
 function capRowsS(){const m={};MT.forEach(x=>{if(!ss[x.s]||x.live)return;[[x.a,x.ca],[x.b,x.cb]].forEach(([t,c])=>{if(c<0)return;
 const o=m[c]||(m[c]={n:P[c].n,t,d:'',mat:0,wins:0,losses:0});o.mat++;if(x.w==t)o.wins++;else if(x.w>=0)o.losses++;if(x.date>=o.d){o.d=x.date;o.t=t}})});
 return Object.values(m).filter(r=>(r.n+' '+TEAMS[r.t][1]).toLowerCase().includes(q.trim().toLowerCase()))}
@@ -279,6 +286,9 @@ const IC=[['i6','6s','s6'],['i4','4s','f4'],['ibd','Boundaries','bd'],['ist','St
 IC.forEach(([k,l,x])=>C[k]={l,v:r=>(r.ib[x]||{v:0}).v});
 C.bbi={l:'BBI',v:r=>r.ib.bbi?r.ib.bbi.v:-9999,sh:r=>r.ib.bbi?r.ib.bbi.w+'/'+r.ib.bbi.r:'–',f:r=>{const b=r.ib.bbi;return b?b.w+'/'+b.r+' ('+ov(b.b)+')':'–'}};
 [['dto','50-50 overs'],['dtw','Won'],['dtl','Lost'],['dtd','Defended'],['dtr','Runs in the over'],['dtb','Bonus runs'],['dtn','Penalty runs']].forEach(([k,l])=>C[k]={l,v:r=>r[k]});
+const runTxt=x=>x.v>1?`<br><span class="mut" style="font:400 12px Inter,system-ui,sans-serif;white-space:nowrap">${x.a.s==x.b.s?mS(x.a)+' to '+(x.b.ko?x.b.no:'M'+x.b.no):mS(x.a)+' to '+mS(x.b)}</span>`:'';
+C.cw={l:'Consecutive wins',v:r=>r.cw.v,sh:r=>r.cw.v+runTxt(r.cw)};C.cl={l:'Consecutive losses',v:r=>r.cl.v,sh:r=>r.cl.v+runTxt(r.cl)};
+C.cur={l:'Current run',v:r=>r.cur.w=='cl'?-r.cur.v:r.cur.v,sh:r=>r.cur.v?r.cur.v+(r.cur.w=='cw'?(r.cur.v>1?' wins':' win'):(r.cur.v>1?' losses':' loss')):'–'};
 C.dtp={l:'Win %',v:r=>r.dto?r.dtw/r.dto*100:0,d:1,u:'%'};C.dtnet={l:'Net runs',v:r=>r.dtb-r.dtn};
 C.ct={l:'Catches',v:r=>r.ct};C.ro={l:'Run-outs',v:r=>r.ro};C.stp={l:'Stumpings',v:r=>r.stp};C.fd={l:'Dismissals',v:r=>r.ct+r.ro+r.stp};
 const ASC=['n','tm','bavg','bsr','econ'];
@@ -307,7 +317,7 @@ teams:{h:'Team leaderboard',rows:f=>tAgg(f,ls,oppSel,bo,orng),groups:[
 ['Innings batting',IBAT,['mat','inn','hs','i6','i4','ibd','ist','idb'],T],
 ['Innings bowling',IBOWL,['mat','binn','bbi','idw','imd','iwm','iwd','inb','isc','istc'],T],
 ['General',[['Most matches','mat'],['Most innings','inn']],['mat','inn'],T]]},
-results:{h:'Team results',rows:(f,g)=>g==1?dtRows():teamResS(),groups:[['Results',[['Most matches','mat'],['Most wins','wins'],['Most losses','losses'],['Best win %','wp']],['mat','wins','losses','wp'],T],
+results:{h:'Team results',rows:(f,g)=>g==1?dtRows():teamResS(),groups:[['Results',[['Most matches','mat'],['Most wins','wins'],['Most losses','losses'],['Best win %','wp'],['Most consecutive wins','cw'],['Most consecutive losses','cl']],['mat','wins','losses','wp','cw','cl','cur'],T],
 ['Double trouble',[['Most 50-50 overs won','dtw'],['Best win %','dtp'],['Most defended','dtd'],['Most net runs','dtnet']],['dto','dtw','dtl','dtp','dtd','dtr','dtb','dtn','dtnet'],T]]},
 captains:{h:'Captain results',tm:1,rows:capRowsS,groups:[['Results',[['Most matches','mat'],['Most wins','wins'],['Most losses','losses'],['Best win %','wp']],['mat','wins','losses','wp'],T]]}};
 const NAV=[['overview','Overview'],['players','Player leaderboard'],['teams','Team leaderboard'],['part','Partnerships'],['records','Records'],['pom','Player of the match'],['results','Team results'],['captains','Captain results'],['h2h','Team head to head'],['ph2h','Player head to head']];
@@ -392,7 +402,7 @@ return`<h1>${p.h}</h1>${res?`<p class="sub">Pick Overall for every season, or ch
 ${p.groups.length>1?`<div class="row"><span class="lab">Group</span>${chips(p.groups.map((g,i)=>[g[0],i]),'g',s.g)}</div>`:''}
 <div class="row"><span class="lab">Category</span>${chips(G[1].map(x=>[x[0],x[1]]),'c',s.c)}</div>${pn=='players'&&WKP.size&&G[0].endsWith('ielding')?roleRow():''}
 ${all.length?`${ind?innBlock(s,all,G[0],pn,f):`${sb}<div class="wrap"><table><thead><tr><th>#</th>${hb('n',pn=='players'?'Player':pn=='captains'?'Captain':'Team')}${p.tm?hb('tm','Team'):''}${th}</tr></thead><tbody>${tr}</tbody></table></div>
-${trows.length?'':'<div class="card" style="margin-top:12px">Nothing matches your search.</div>'}${trows.length>10&&!qq?`<button class="chip more" data-all="1">${s.all?'Show top 10':'Show all '+trows.length}</button>`:''}`}`:`${sb}<div class="card">No entries for this view.</div>`}${pn=='results'&&G[0]=='Double trouble'?dtList():''}`}
+${trows.length?'':'<div class="card" style="margin-top:12px">Nothing matches your search.</div>'}${trows.length>10&&!qq?`<button class="chip more" data-all="1">${s.all?'Show top 10':'Show all '+trows.length}</button>`:''}`}`:`${sb}<div class="card">No entries for this view.</div>`}${pn=='results'&&G[0]=='Results'?'<p class="mut" style="margin:8px 0 0;font-size:13px">Runs of wins and losses carry over from one season to the next when both are picked; pick one season to see runs inside it. A match in progress counts once it has finished, and with Bat 1st or Bat 2nd only those matches are counted.</p>':''}${pn=='results'&&G[0]=='Double trouble'?dtList():''}`}
 
 function h2h(){const A=hh.a,B=hh.b,on=m=>ss[m.s],vs=(m,x,y)=>(m.a==x&&m.b==y)||(m.a==y&&m.b==x);
 const W=(x,y)=>MT.filter(m=>on(m)&&!m.live&&m.w==x&&vs(m,x,y)).length,N=(x,y)=>MT.filter(m=>on(m)&&!m.live&&vs(m,x,y)).length;
