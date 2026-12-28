@@ -182,6 +182,7 @@ def merge(history, meta, live, use_feed_ids=False):
         _add_squads(d, nm, live)
         _add_positions(d, nm, meta)
         _add_keepers(d, nm, meta)
+        _add_played(d, nm, meta)
         d["live"] = report
         return d
     for s in sorted({int(m["season"]) for m in matches}):
@@ -423,6 +424,7 @@ def merge(history, meta, live, use_feed_ids=False):
     _add_squads(d, nm, live)
     _add_positions(d, nm, meta, matches, MI)
     _add_keepers(d, nm, meta, matches, MI)
+    _add_played(d, nm, meta, matches, MI)
     report.update(matches=len(matches), new_players=nm.new_players, new_teams=nm.new_teams)
     d["live"] = report
     return d
@@ -551,6 +553,40 @@ def _add_keepers(d, nm, meta, matches=(), MI=None):
             if mi is not None and p >= 0:
                 rows.add((mi, t, p))
     d["wkp"] = {"cols": ["m", "t", "p"], "rows": [list(r) for r in sorted(rows)]}
+
+
+def _add_played(d, nm, meta, matches=(), MI=None):
+    """d["xi"]: players who were in the lineup but have no figures in the match, [match, team, player], so the match still
+    counts for them. Seasons 1-3 from played.json (MatchSquad, loaded into meta by the service); the live season from
+    each match's squads and Impact swaps. Players with figures are left out: the page counts those matches already."""
+    rows = set()
+    mix = {m["id"]: i for i, m in enumerate(d["matches"])}
+    tix = {t[0]: i for i, t in enumerate(d["teams"])}
+    pix = {p["n"]: i for i, p in enumerate(d["players"])}
+    fid = meta.get("feed_id", {}) if meta else {}
+    for mid, team, pid, name in ((meta or {}).get("played") or {}).get("rows", []):
+        m, t, p = mix.get(mid), tix.get(team), pix.get(fid.get(str(pid), ""))
+        if m is None or t is None:
+            continue
+        if p is None:  # in a lineup, but never batted, bowled or made a dismissal: not in the history's players yet
+            p = nm.player(name, pid, t)
+        rows.add((m, t, p))
+    for mt in matches:
+        mi = (MI or {}).get(_clean(mt["match_id"]))
+        for o in mt.get("played") or []:
+            t = nm.team(o.get("team"), o.get("team"))
+            p = nm.player(o.get("name"), o.get("pid"), t)
+            if mi is not None and p >= 0:
+                rows.add((mi, t, p))
+    for key in ("bat", "bowl", "fld"):
+        ip, im = d[key]["cols"].index("p"), d[key]["cols"].index("m")
+        has = {(r[im], r[ip]) for r in d[key]["rows"]}
+        rows = {r for r in rows if (r[0], r[2]) not in has}
+    for m, t, p in rows:  # their team that season, for someone with no figures in it at all
+        ts, s = d["players"][p]["ts"], d["matches"][m]["s"]
+        if s < len(ts) and ts[s] < 0:
+            ts[s] = t
+    d["xi"] = {"cols": ["m", "t", "p"], "rows": [list(r) for r in sorted(rows)]}
 
 
 def _add_squads(d, nm, live):

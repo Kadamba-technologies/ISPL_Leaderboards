@@ -322,7 +322,31 @@ class ApiSource:
         keep = {(s["PlayerId"], _txt(s.get("TeamId"))) for s in (full.get("squads") or []) + (squads or [])
                 if s.get("PlayerId") is not None and _bit(s.get("IsWicketKeeper"))}
         match["keepers"] = [{"pid": pid, "name": pn(pid), "team": t} for pid, t in sorted(keep)]
+        match["played"] = [{"pid": pid, "name": pn(pid), "team": t} for pid, t in self._played(full)]
         return {"match": match, "balls": balls, "fifty": fifty}
+
+    @staticmethod
+    def _played(full):
+        """Who played, as (player, team), whether or not they have figures: each side's first 11 in the squad order, and
+        everyone in an Impact swap. The score app lists the batters first, then the rest of the XI, then the players who
+        weren't used, so an Impact Player who bats pushes a starter below 11th: Impact Players don't use up one of the 11.
+        A player whose first swap of the match takes them off started it; one whose first swap brings them on didn't."""
+        first = {}
+        swaps = sorted(full.get("impactSubs") or [], key=lambda x: (_int(x.get("InningsNo")), _int(x.get("AfterBalls"))))
+        for x in swaps:
+            first.setdefault(x.get("PlayerOutId"), "off")
+            first.setdefault(x.get("PlayerInId"), "on")
+        out, xi = [], collections.Counter()
+        for s in sorted(full.get("squads") or [], key=lambda s: _int(s.get("BattingOrder")) or 999):
+            pid, t = s.get("PlayerId"), _txt(s.get("TeamId"))
+            if pid is None:
+                continue
+            if first.get(pid) != "on":
+                xi[t] += 1
+                if xi[t] > 11 and pid not in first:
+                    continue
+            out.append((pid, t))
+        return sorted(out)
 
 
 class DatabaseSource:

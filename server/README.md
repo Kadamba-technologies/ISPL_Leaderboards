@@ -24,6 +24,7 @@ Seasons 1–3 are built from the ISPL database (see "Updating Seasons 1–3"); t
 | `index.html` | The page (written by the Excel build) |
 | `history.json` | Seasons 1–3 (written by `../build_from_api.py` from the ISPL database) |
 | `history_meta.json` | Name maps keyed by PlayerId, so live players reach their earlier seasons (written with `history.json`) |
+| `played.json` | Seasons 1–3's lineup players with no figures in a match, so it still counts as played (written by `tools/played.py`, which also adds them to `../data.json`: run it after a rebuild) |
 | `keepers.json` | Seasons 1–3's marked wicketkeepers, for the "Fielded as" filter (written by `tools/keepers.py`, which also adds them to `../data.json`: run it after a rebuild) |
 | `tools/make_replay.py` | Testing: turns Season 3 matches into a pretend live season (`replay.json`) |
 | `tools/check_transform.py` | Testing: checks the live converter against the Excel build's Season 3 |
