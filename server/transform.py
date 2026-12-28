@@ -558,8 +558,11 @@ def _add_keepers(d, nm, meta, matches=(), MI=None):
 def _add_played(d, nm, meta, matches=(), MI=None):
     """d["xi"]: players who were in the lineup but have no figures in the match, [match, team, player], so the match still
     counts for them. Seasons 1-3 from played.json (MatchSquad, loaded into meta by the service); the live season from
-    each match's squads and Impact swaps. Players with figures are left out: the page counts those matches already."""
-    rows = set()
+    each match's squads and Impact swaps. Players with figures are left out: the page counts those matches already.
+    d["subf"]: substitute fielders, [match, player]: a dismissal, but no batting or bowling and not in the lineup (Seasons
+    1-3: listed below 11th, also from played.json; the live season: not in the XI or an Impact swap). Their dismissals
+    count, the match doesn't."""
+    rows, lineup, subs = set(), set(), set()
     mix = {m["id"]: i for i, m in enumerate(d["matches"])}
     tix = {t[0]: i for i, t in enumerate(d["teams"])}
     pix = {p["n"]: i for i, p in enumerate(d["players"])}
@@ -571,6 +574,10 @@ def _add_played(d, nm, meta, matches=(), MI=None):
         if p is None:  # in a lineup, but never batted, bowled or made a dismissal: not in the history's players yet
             p = nm.player(name, pid, t)
         rows.add((m, t, p))
+    for mid, pid in ((meta or {}).get("played") or {}).get("subs", []):
+        m, p = mix.get(mid), pix.get(fid.get(str(pid), ""))
+        if m is not None and p is not None:
+            subs.add((m, p))
     for mt in matches:
         mi = (MI or {}).get(_clean(mt["match_id"]))
         for o in mt.get("played") or []:
@@ -578,10 +585,17 @@ def _add_played(d, nm, meta, matches=(), MI=None):
             p = nm.player(o.get("name"), o.get("pid"), t)
             if mi is not None and p >= 0:
                 rows.add((mi, t, p))
+                lineup.add((mi, t))
+    has = {}
+    named = {(m, p) for m, _, p in rows}
     for key in ("bat", "bowl", "fld"):
         ip, im = d[key]["cols"].index("p"), d[key]["cols"].index("m")
-        has = {(r[im], r[ip]) for r in d[key]["rows"]}
-        rows = {r for r in rows if (r[0], r[2]) not in has}
+        has[key] = {(r[im], r[ip]) for r in d[key]["rows"]}
+        rows = {r for r in rows if (r[0], r[2]) not in has[key]}
+    c = d["fld"]["cols"]
+    d["subf"] = {"cols": ["m", "p"], "rows": [list(r) for r in sorted(
+        (subs | {(r[c.index("m")], r[c.index("p")]) for r in d["fld"]["rows"] if (r[c.index("m")], r[c.index("t")]) in lineup})
+        - named - has["bat"] - has["bowl"])]}
     for m, t, p in rows:  # their team that season, for someone with no figures in it at all
         ts, s = d["players"][p]["ts"], d["matches"][m]["s"]
         if s < len(ts) and ts[s] < 0:

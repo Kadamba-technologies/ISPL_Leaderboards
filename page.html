@@ -121,7 +121,7 @@ select{font:inherit;padding:7px 10px;border:1px solid var(--ln);border-radius:8p
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let D,TEAMS,SEAS,FL,P,MT,BAT,BOWL,TMR,PAIRS,BPOOL,WPOOL,FLD,PART,BATI,BOWLI,FLDI,BOV,WOV,TOV,FOV,OVF,FIFTY,HAT=[],POS=new Map(),SQ=new Map(),SQS='',WKP=new Set(),WKT=new Set(),XI=[];
+let D,TEAMS,SEAS,FL,P,MT,BAT,BOWL,TMR,PAIRS,BPOOL,WPOOL,FLD,PART,BATI,BOWLI,FLDI,BOV,WOV,TOV,FOV,OVF,FIFTY,HAT=[],POS=new Map(),SQ=new Map(),SQS='',WKP=new Set(),WKT=new Set(),XI=[],SUBF=new Set();
 /* Player leaderboard: batting position ("" all, "3", or a range "1-2") and squad (team number, -1 all) */
 let bpos='',sqd=-1;
 /* fielding groups: '' everyone, 'k' the match's marked wicketkeepers, 'f' everyone else */
@@ -182,7 +182,7 @@ if(!bp)src.bowl.forEach(r=>{const m=MT[r.m];if(!sel[m.s]||(vs>=0&&oppT(m,r.t)!=v
 const inf={m:r.m,opp:oppT(m,r.t)};o.binn++;o.bb+=r.bb;o.rc+=r.rc;o.wk+=r.wk;o.md+=r.md;o.wd+=r.wd;o.nb+=r.nb;o.dbw+=r.db;o.sc+=r.sc;o.stc+=r.stc;if(r.wk>=3)o.w3++;if(r.wk>=5)o.w5++;
 put(o,'dbw',r.db,inf);put(o,'md',r.md,inf);put(o,'wm',r.wm,inf);put(o,'wd',r.wd,inf);put(o,'nb',r.nb,inf);put(o,'sc',r.sc,inf);put(o,'stc',r.stc,inf);
 const v=r.wk*1000-r.rc;if(!o.ib.bbi||v>o.ib.bbi.v)o.ib.bbi={v,w:r.wk,r:r.rc,b:r.bb,...inf}});
-if(!bp)src.fld.forEach(r=>{const m=MT[r.m];if(!sel[m.s]||(vs>=0&&oppT(m,r.t)!=vs)||!sideOK(io,m,r.t)||!roleOK(rl,r))return;const o=get(r.p,r.t,m.s);o.ms.add(r.m);o.ct+=r.ct;o.ro+=r.ro;o.stp+=r.st;put(o,'ct',r.ct,{m:r.m,opp:oppT(m,r.t)})});
+if(!bp)src.fld.forEach(r=>{const m=MT[r.m];if(!sel[m.s]||(vs>=0&&oppT(m,r.t)!=vs)||!sideOK(io,m,r.t)||!roleOK(rl,r))return;const o=get(r.p,r.t,m.s);if(!SUBF.has(r.m*1000+r.p))o.ms.add(r.m);/* a substitute fielder's dismissal counts, the match doesn't */o.ct+=r.ct;o.ro+=r.ro;o.stp+=r.st;put(o,'ct',r.ct,{m:r.m,opp:oppT(m,r.t)})});
 if(f==4&&isFull(rg)&&!bp)MT.forEach((m,i)=>{if(!sel[m.s])return;[[m.ca,m.a],[m.cb,m.b]].forEach(([p,t])=>{if(p>=0&&(vs<0||oppT(m,t)==vs)&&sideOK(io,m,t)&&roleOK(rl,{m:i,t,p}))get(p,t,m.s).ms.add(i)})});
 /* in the lineup but no figures in the match: it still counts as played (whole innings only: an over range or an over type shows what was done in those overs) */
 if(f==0&&isFull(rg)&&!bp)XI.forEach(r=>{const m=MT[r.m];if(sel[m.s]&&(vs<0||oppT(m,r.t)==vs)&&sideOK(io,m,r.t)&&roleOK(rl,r))get(r.p,r.t,m.s).ms.add(r.m)});
@@ -630,7 +630,7 @@ WOV.forEach(r=>{r.wm=r.md&&r.wk>0?1:0});
 WOV.forEach(r=>{if(!r.wm)return;const bt=oppT(MT[r.m],r.t),fl=OVF.get(r.m*10000+bt*100+r.o)||0;
 for(let f=0;f<=4;f++)if(f==0||f==4||fl&(1<<(f-1))){inc(WMP,(r.p*1000+r.m)*10+f);inc(WMT,(bt*1000+r.m)*10+f)}});
 BOWL.forEach(r=>{r.wm=WMP.get((r.p*1000+r.m)*10+r.f)||0});TMR.forEach(r=>{r.wm=WMT.get((r.t*1000+r.m)*10+r.f)||0})}
-XI=D.xi?rowsOf(D.xi):[];
+XI=D.xi?rowsOf(D.xi):[];SUBF=new Set((D.subf?rowsOf(D.subf):[]).map(r=>r.m*1000+r.p));
 WKP=new Set();WKT=new Set();(D.wkp?rowsOf(D.wkp):[]).forEach(r=>{WKP.add(r.m*1000+r.p);WKT.add(r.m*100+r.t)});
 POS=new Map();(D.pos?rowsOf(D.pos):[]).forEach(r=>POS.set(r.m*1000+r.p,r.bo));
 /* where no order is stored (an older data file): from the partnerships, the 1st stand's batters are 1 and 2 and each later stand brings in the next */
